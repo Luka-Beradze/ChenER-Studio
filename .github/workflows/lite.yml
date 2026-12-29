@@ -1,0 +1,181 @@
+name: ChenER Studio Lite
+on:
+  push:
+    branches: [rust-lite]
+    paths: ['.github/workflows/lite.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: chener-lite-release
+jobs:
+  source:
+    if: github.ref == 'refs/heads/rust-lite'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import the pinned Rust edition once on the new branch
+        if: hashFiles('src-tauri/Cargo.toml') == ''
+        run: |
+          set -eu
+          test "$(git branch --show-current)" = rust-lite
+          git fetch --depth=1 https://github.com/Luka-Beradze/ChenER-Studio-Rust.git 9c31ca012e82c4778b8fbca76bfc74ea08406bb0
+          git checkout FETCH_HEAD -- src src-tauri README.md package.json package-lock.json .gitignore index.html tsconfig.json vite.config.ts
+          git rm main.js preload.js bun.lock .env.example metadata.json
+          curl -fsSL --retry 3 https://github.com/Luka-Beradze/ChenER-Studio-Rust/releases/download/v1.0.0/Cargo.lock -o src-tauri/Cargo.lock
+          echo 'ed1a6f0cecf8ea28059d6773b494c60f113782df6f3ff5a34d7b62b3c4a5b1ea  src-tauri/Cargo.lock' | sha256sum -c -
+          python3 - <<'PY'
+          import json,struct
+          from pathlib import Path
+          icons=Path("src-tauri/icons")
+          png=(icons/"icon.ico").read_bytes()[22:]
+          assert png[1:4]==b"PNG"
+          (icons/"icon.png").write_bytes(png)
+          (icons/"icon.icns").write_bytes(struct.pack(">4sI4sI",b"icns",len(png)+16,b"ic08",len(png)+8)+png)
+          def edit(name,old,new):
+              p=Path(name)
+              s=p.read_text()
+              assert old in s, old
+              p.write_text(s.replace(old,new,1))
+          edit('src-tauri/Cargo.toml','version = "1.0.0"', '''version = "1.1.0"
+          authors = ["Luka Beradze"]
+          description = "Chen notation entity-relationship diagram editor"''')
+          edit('src-tauri/Cargo.lock','name = "chener-studio"\nversion = "1.0.0"','name = "chener-studio"\nversion = "1.1.0"')
+          for name in ['package.json','package-lock.json','src-tauri/tauri.conf.json']:
+              p=Path(name)
+              obj=json.loads(p.read_text())
+              obj['version']='1.1.0'
+              if name=='package-lock.json': obj['packages']['']['version']='1.1.0'
+              if 'bundle' in obj:
+                  obj['productName']='ChenER Studio Lite'
+                  obj['app']['windows'][0]['title']='ChenER Studio Lite'
+                  obj['bundle'].update(targets=['nsis','app','deb'],icon=['icons/icon.png','icons/icon.icns','icons/icon.ico'],category='Productivity')
+              p.write_text(json.dumps(obj,indent=2)+'\n')
+          edit('src/index.css','-apple-system, BlinkMacSystemFont, sans-serif','system-ui, -apple-system, BlinkMacSystemFont, sans-serif')
+          edit('src/index.css','user-select: none;', '-webkit-user-select: none;\n    user-select: none;')
+          edit('src/index.css','  code, pre', '  input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }\n\n  code, pre')
+          Path('README.md').write_text("""# ChenER Studio Lite
+
+          Draw Chen notation diagrams on Windows, macOS and Linux. The Rust backend manages local files and backups. The React canvas uses your system webview.
+
+          [All Lite downloads](https://github.com/Luka-Beradze/ChenER-Studio/releases/tag/lite-v1.1.0) · [Full Windows edition](https://github.com/Luka-Beradze/ChenER-Studio/releases/tag/v1.1.0) · [Original Rust port](https://github.com/Luka-Beradze/ChenER-Studio-Rust)
+
+          | Platform | Installation |
+          | --- | --- |
+          | Windows x64 | Choose Setup or run the standalone EXE with WebView2 installed. |
+          | macOS | Unzip the universal app and move it to Applications. It supports Apple silicon and Intel. |
+          | Linux x64 | On Ubuntu 24.04 or newer with WebKitGTK 4.1, run `sudo apt install ./ChenER-Studio-Lite-1.1.0-amd64.deb`. |
+
+          Windows binaries are unsigned. The Mac application uses an ad hoc signature and is not notarized.
+
+          ## Workbooks
+
+          The Rust edition stores workbook.json and its last distinct save, previous.json, under com.lukaberadze.chener.rust in the user data directory (%APPDATA% on Windows, ~/Library/Application Support on macOS, ~/.local/share by default on Linux). Back up both files before restoring a previous save. This edition shares storage with the original Rust port. Electron workbooks remain separate.
+
+          ## Build
+
+          Install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/), Node 24 and stable Rust. Run `npm ci`, `npm test`, `npm run build` and `cargo test --release --locked --manifest-path src-tauri/Cargo.toml`. Use `npx --yes --package @tauri-apps/cli@2 tauri build --bundles deb` for Linux, substituting nsis for Windows or app for macOS. See the Lite workflow for the universal Mac target and startup tests.
+          """)
+          PY
+          git add src src-tauri README.md package*.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Port ChenER Studio Lite to Windows, macOS and Linux'
+          git push origin HEAD:rust-lite
+      - id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  build:
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth dbus-x11
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml
+      - run: mkdir out
+      - if: runner.os == 'Windows'
+        run: |
+          npx --yes --package @tauri-apps/cli@2 tauri build --bundles nsis
+          if ($LASTEXITCODE) { exit 1 }
+          $exe = 'src-tauri/target/release/chener-studio.exe'
+          $p = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru -WindowStyle Hidden
+          if (!$p.WaitForExit(60000)) { $p.Kill(); throw 'Editor did not initialize' }
+          if ($p.ExitCode -ne 0) { throw 'Startup failed' }
+          Copy-Item $exe out/ChenER-Studio-Lite-Standalone-1.1.0.exe
+          Copy-Item src-tauri/target/release/bundle/nsis/*-setup.exe out/ChenER-Studio-Lite-Setup-1.1.0.exe
+      - if: runner.os == 'Linux'
+        timeout-minutes: 20
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+        run: |
+          npx --yes --package @tauri-apps/cli@2 tauri build --bundles deb
+          cp src-tauri/target/release/bundle/deb/*.deb out/ChenER-Studio-Lite-1.1.0-amd64.deb
+          dpkg-deb -x out/*.deb unpacked
+          timeout 90 dbus-run-session -- xvfb-run -a unpacked/usr/bin/chener-studio --smoke-test
+      - if: runner.os == 'macOS'
+        timeout-minutes: 35
+        run: |
+          npx --yes --package @tauri-apps/cli@2 tauri build --target universal-apple-darwin --bundles app
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/ChenER Studio Lite.app"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          BIN="$APP/Contents/MacOS/chener-studio"
+          lipo -verify_arch arm64 x86_64 "$BIN"
+          python3 -c 'import subprocess,sys;subprocess.run([sys.argv[1],"--smoke-test"],timeout=90,check=True)' "$BIN"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" out/ChenER-Studio-Lite-1.1.0-macOS-universal.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lite-${{ runner.os }}
+          path: out/
+          if-no-files-found: error
+  release:
+    needs: [source, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lite-*
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.source.outputs.sha }}
+        run: |
+          for file in ChenER-Studio-Lite-{Setup-1.1.0.exe,Standalone-1.1.0.exe,1.1.0-amd64.deb,1.1.0-macOS-universal.zip}; do test -s "$file"; done
+          sha256sum ChenER-* > SHA256SUMS.txt
+          cat > notes.md <<'EOF'
+          **Lite** uses Rust and Tauri with your system webview. For the full Electron app, [download the full Windows edition](https://github.com/Luka-Beradze/ChenER-Studio/releases/tag/v1.1.0).
+
+          | Platform | Download |
+          | --- | --- |
+          | Windows x64 | **Setup** to install or **Standalone** to run with WebView2 |
+          | macOS Apple silicon and Intel | Unzip **macOS-universal.zip** and move the app to Applications |
+          | Linux x64 | On Ubuntu 24.04 or newer with WebKitGTK 4.1, install with `sudo apt install ./ChenER-Studio-Lite-1.1.0-amd64.deb` |
+
+          Windows executables are unsigned. The Mac app is ad hoc signed and not notarized. Lite uses the original Rust edition's data folder. Electron workbooks are stored separately.
+          EOF
+          gh release create lite-v1.1.0 ChenER-* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$SHA" --title 'ChenER Studio Lite 1.1.0 — Windows, macOS and Linux' --latest=false --notes-file notes.md
