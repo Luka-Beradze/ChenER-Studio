@@ -1,26 +1,21 @@
-# Chen ER Studio 🎨✏️
+# ChenER Studio Lite
 
-A lightweight, browser-based diagramming and sketching web application inspired by tools like Draw.io. Built entirely for client-side execution, Chen Studio allows you to create flowcharts, diagrams, and visual designs seamlessly without requiring an account or login.
+Draw Chen notation diagrams on Windows, macOS and Linux. The Rust backend manages local files and backups. The React canvas uses your system webview.
 
-## ✨ Features
+[All Lite downloads](https://github.com/Luka-Beradze/ChenER-Studio/releases/tag/lite-v1.1.0) · [Full Windows edition](https://github.com/Luka-Beradze/ChenER-Studio/releases/tag/v1.1.0) · [Original Rust port](https://github.com/Luka-Beradze/ChenER-Studio-Rust)
 
-- **Zero Configuration & No Login:** Start drawing immediately right in your browser.
-- **Client-Side Persistence:** Automatically saves your work using browser storage (`localStorage` / `IndexedDB`), ensuring your diagrams are preserved across sessions.
-- **Lightning Fast:** Fully client-side app with zero heavy backend latency.
-- **Modern UI / Responsive Canvas:** Clean workspace optimized for quick sketching, wireframing, and diagramming.
+| Platform | Installation |
+| --- | --- |
+| Windows x64 | Choose Setup or run the standalone EXE with WebView2 installed. |
+| macOS | Unzip the universal app and move it to Applications. It supports Apple silicon and Intel. |
+| Linux x64 | On Ubuntu 24.04 or newer with WebKitGTK 4.1, run `sudo apt install ./ChenER-Studio-Lite-1.1.0-amd64.deb`. |
 
-## 🚀 online hosted version (will receive updates earlier than app)
+Windows binaries are unsigned. The Mac application uses an ad hoc signature and is not notarized.
 
-Check out the live application hosted on Netlify:  
-👉 [chen-studio.netlify.app](https://chen-studio.netlify.app/)
+## Workbooks
 
-## 🛠️ Built With
+The Rust edition stores workbook.json and its last distinct save, previous.json, under com.lukaberadze.chener.rust in the user data directory (%APPDATA% on Windows, ~/Library/Application Support on macOS, ~/.local/share by default on Linux). Back up both files before restoring a previous save. This edition shares storage with the original Rust port. Electron workbooks remain separate.
 
-- **HTML5 Canvas / SVG**
-- **Vanilla JavaScript (ES6+)**
-- **CSS3 / Modern Styling**
-- **Browser Local Storage API**
+## Build
 
-## 📦 windows package in the releases page
-
-windows installer requires to be ran as administrator to run.
+Install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/), Node 24 and stable Rust. Run `npm ci`, `npm test`, `npm run build` and `cargo test --release --locked --manifest-path src-tauri/Cargo.toml`. Use `npx --yes --package @tauri-apps/cli@2 tauri build --bundles deb` for Linux, substituting nsis for Windows or app for macOS. See the Lite workflow for the universal Mac target and startup tests.

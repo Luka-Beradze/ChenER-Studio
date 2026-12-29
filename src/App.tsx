@@ -33,6 +33,44 @@ import { AlertTriangle } from 'lucide-react';
 
 const STORAGE_KEY = 'chener_studio_workbook_v1';
 const UI_PREFS_KEY = 'chener_studio_ui_prefs_v1';
+const PENDING = STORAGE_KEY + '_pending';
+const invoke = (window as Window & {
+  __TAURI__?: { core: { invoke: <T>(name: string, args?: object) => Promise<T> } }
+}).__TAURI__?.core.invoke;
+
+export async function restoreWorkbook(): Promise<SavedWorkbook | undefined> {
+  if (!invoke) return undefined;
+  const saved = await invoke<string | null>('load_workbook');
+  const pending = localStorage.getItem(PENDING);
+  if (pending) await invoke('save_workbook', {data: pending});
+  const raw = pending ?? saved;
+  return raw ? JSON.parse(raw) : undefined;
+}
+
+// Serialize disk writes and collapse rapid drag updates into the latest state.
+let nextSave: string | undefined;
+let saving = false;
+async function persist(data: string, report: (s: string) => void) {
+  if (!invoke) return;
+  nextSave = data;
+  try { localStorage.setItem(PENDING, data); }
+  catch { localStorage.removeItem(PENDING); }
+  if (saving) return;
+  saving = true;
+  try {
+    while (nextSave !== undefined) {
+      const snapshot = nextSave;
+      nextSave = undefined;
+      try {
+        await invoke('save_workbook', {data: snapshot});
+        if (nextSave === undefined) localStorage.removeItem(PENDING);
+        report('');
+      } catch (err) {
+        report('Workbook could not be saved to disk. ' + String(err));
+      }
+    }
+  } finally { saving = false; }
+}
 
 function createBlankPage(name: string): DiagramPage {
   return {
@@ -110,8 +148,9 @@ function loadInitialWorkbook(): SavedWorkbook {
   };
 }
 
-export default function App() {
-  const [workbook, setWorkbook] = useState<SavedWorkbook>(loadInitialWorkbook);
+export default function App({initial}: {initial?: SavedWorkbook}) {
+  const [workbook, setWorkbook] = useState<SavedWorkbook>(() => initial ?? loadInitialWorkbook());
+  const [saveError, setSaveError] = useState('');
   const [selectedShapeIds, setSelectedShapeIds] = useState<string[]>([]);
   const [selectedLineIds, setSelectedLineIds] = useState<string[]>([]);
   const [activeTool, setActiveTool] = useState<
@@ -127,8 +166,11 @@ export default function App() {
 
   const { isSimpleUI, isDarkMode, showGrid } = workbook;
 
-  // Persist workbook (pages + Simple UI + Dark Mode + Grid state) to localStorage automatically
   useEffect(() => {
+    if (invoke) {
+      void persist(JSON.stringify(workbook), setSaveError).catch(e => setSaveError(String(e)));
+      return;
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(workbook));
       localStorage.setItem(
@@ -553,6 +595,7 @@ export default function App() {
         isDarkMode ? 'bg-slate-900' : 'bg-slate-50'
       }`}
     >
+      {saveError && <div role="alert" className="bg-red-800 px-4 py-2 text-white">{saveError}</div>}
       <TopBar
         pages={workbook.pages}
         activePageId={activePage.id}

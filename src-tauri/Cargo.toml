@@ -1,0 +1,24 @@
+[package]
+name = "chener-studio"
+version = "1.1.0"
+authors = ["Luka Beradze"]
+description = "Chen notation entity-relationship diagram editor"
+edition = "2021"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+tauri-plugin-single-instance = "2"
+serde_json = "1"
+tempfile = "3"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+strip = true
+

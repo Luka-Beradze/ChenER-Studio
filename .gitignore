@@ -1,10 +1,6 @@
 node_modules/
-build/
 dist/
-release/
-dist-desktop/
-build-desktop/
-coverage/
-*.log
+src-tauri/target/
+src-tauri/gen/
 .env*
-!.env.example
+*.log
