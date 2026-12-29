@@ -17,6 +17,8 @@ import {
   Bold,
   Underline,
   Equal,
+  ArrowDown,
+  ArrowUp,
 } from 'lucide-react';
 
 interface InspectorPanelProps {
@@ -28,6 +30,7 @@ interface InspectorPanelProps {
   onToggleDouble: () => void;
   onToggleUnderline: () => void;
   onToggleBold: () => void;
+  onReorderLayer?: (direction: 'backward' | 'forward') => void;
   onDeleteSelected: () => void;
   onExportFramePng: (frameId: string, frameTitle: string) => void;
   onExportFramePdf: (frameId: string, frameTitle: string) => void;
@@ -70,6 +73,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onToggleDouble,
   onToggleUnderline,
   onToggleBold,
+  onReorderLayer,
   onDeleteSelected,
   onExportFramePng,
   onExportFramePdf,
@@ -386,6 +390,43 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Layer Ordering ([ and ]) */}
+          {onReorderLayer && (
+            <div className="space-y-1.5">
+              {!isSimpleUI && (
+                <span
+                  className={`block font-medium ${
+                    isDarkMode ? 'text-slate-300' : 'text-slate-700'
+                  }`}
+                >
+                  Layer Order ([ / ])
+                </span>
+              )}
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onReorderLayer('backward')}
+                  title="Send Backward (Key: [)"
+                  aria-label="Send Backward ([)"
+                  className={`${toggleBtnClass(false)} gap-1.5`}
+                >
+                  <ArrowDown className="w-3.5 h-3.5" />
+                  {!isSimpleUI && <span>Backward ([)</span>}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onReorderLayer('forward')}
+                  title="Bring Forward (Key: ])"
+                  aria-label="Bring Forward (])"
+                  className={`${toggleBtnClass(false)} gap-1.5`}
+                >
+                  <ArrowUp className="w-3.5 h-3.5" />
+                  {!isSimpleUI && <span>Forward (])</span>}
+                </button>
+              </div>
+            </div>
+          )}
 
           {singleShape.type === 'attribute' && (
             <div className="flex items-center justify-between pt-1">
@@ -1093,6 +1134,31 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               {isSimpleUI ? <Bold className="w-3.5 h-3.5" /> : 'Bold (B)'}
             </button>
           </div>
+
+          {onReorderLayer && selectedShapes.length > 0 && (
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => onReorderLayer('backward')}
+                title="Send Selected Figures Backward (Key: [)"
+                aria-label="Send Backward ([)"
+                className={`${toggleBtnClass(false)} gap-1.5`}
+              >
+                <ArrowDown className="w-3.5 h-3.5" />
+                {!isSimpleUI && <span>Backward ([)</span>}
+              </button>
+              <button
+                type="button"
+                onClick={() => onReorderLayer('forward')}
+                title="Bring Selected Figures Forward (Key: ])"
+                aria-label="Bring Forward (])"
+                className={`${toggleBtnClass(false)} gap-1.5`}
+              >
+                <ArrowUp className="w-3.5 h-3.5" />
+                {!isSimpleUI && <span>Forward (])</span>}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </aside>

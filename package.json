@@ -1,7 +1,7 @@
 {
   "name": "chener-studio",
   "productName": "ChenER Studio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Precision Chen-notation ER diagram modeler standalone desktop application",
   "main": "main.js",
   "author": "ChenER Studio Team",
@@ -18,7 +18,8 @@
     "dist": "npm run build && electron-builder --win",
     "dist:win": "npm run build && electron-builder --win",
     "dist:dir": "npm run build && electron-builder --win --dir",
-    "test:build": "npm run build && electron-builder --win --dir"
+    "test:build": "npm run build && electron-builder --win --dir",
+    "test": "node --test src/utils/erModel.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -78,7 +79,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "ChenER Studio"
+      "shortcutName": "ChenER Studio",
+      "artifactName": "ChenER-Studio-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "ChenER-Studio-Portable-${version}.exe"
     }
   }
 }

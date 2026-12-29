@@ -173,103 +173,7 @@ export function renderDiagramToCanvas(
     }
   }
 
-  // 2. Render Lines
-  for (const line of state.lines) {
-    const source = shapeMap.get(line.sourceId);
-    const target = shapeMap.get(line.targetId);
-    if (!source || !target) continue;
-
-    const pts = computeLinePoints(line, source, target);
-    if (pts.length < 2) continue;
-
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    const tracePolyline = () => {
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) {
-        ctx.lineTo(pts[i].x, pts[i].y);
-      }
-    };
-
-    if (line.isDouble) {
-      // Draw thick outer dark stroke then crisp white inner stroke to create parallel double line
-      ctx.strokeStyle = '#111827';
-      ctx.lineWidth = 5.4;
-      tracePolyline();
-      ctx.stroke();
-
-      ctx.strokeStyle =
-        options.backgroundColor && options.backgroundColor !== 'transparent'
-          ? options.backgroundColor
-          : '#FFFFFF';
-      ctx.lineWidth = 2.4;
-      tracePolyline();
-      ctx.stroke();
-    } else {
-      ctx.strokeStyle = '#111827';
-      ctx.lineWidth = 1.5;
-      tracePolyline();
-      ctx.stroke();
-    }
-
-    // Arrowheads
-    const startAngle = Math.atan2(pts[0].y - pts[1].y, pts[0].x - pts[1].x);
-    const endAngle = Math.atan2(
-      pts[pts.length - 1].y - pts[pts.length - 2].y,
-      pts[pts.length - 1].x - pts[pts.length - 2].x
-    );
-    drawArrowheadCanvas(ctx, pts[0], startAngle, line.startArrow);
-    drawArrowheadCanvas(ctx, pts[pts.length - 1], endAngle, line.endArrow);
-
-    // Line labels (start cardinality, middle role, end cardinality)
-    const labelPos = computeLineLabelPositions(pts, line.labelPlacement, {
-      start: line.startLabelOffset,
-      middle: line.middleLabelOffset,
-      end: line.endLabelOffset,
-    });
-
-    const drawLineLabelBadge = (text: string, pt: Point) => {
-      if (!text.trim()) return;
-      const lines = text.split('\n');
-      const weight = line.isBold ? '700' : '500';
-      ctx.font = `${weight} ${line.fontSize}px "Plus Jakarta Sans", sans-serif`;
-      let maxW = 0;
-      for (const l of lines) {
-        maxW = Math.max(maxW, ctx.measureText(l).width);
-      }
-      const lineH = line.fontSize * 1.22;
-      const boxW = maxW + 10;
-      const boxH = lines.length * lineH + 4;
-
-      if (line.labelPlacement === 'on-line') {
-        ctx.fillStyle =
-          options.backgroundColor && options.backgroundColor !== 'transparent'
-            ? options.backgroundColor
-            : '#FFFFFF';
-        ctx.beginPath();
-        ctx.roundRect(pt.x - boxW / 2, pt.y - boxH / 2, boxW, boxH, 4);
-        ctx.fill();
-      }
-
-      drawTextMultiline(ctx, text, pt.x, pt.y, {
-        fontSize: line.fontSize,
-        color: '#0F172A',
-        isBold: line.isBold,
-        isUnderline: line.isUnderline,
-      });
-    };
-
-    drawLineLabelBadge(line.startLabel, labelPos.start);
-    drawLineLabelBadge(line.middleLabel, labelPos.middle);
-    drawLineLabelBadge(line.endLabel, labelPos.end);
-
-    ctx.restore();
-  }
-
-  // 3. Render Shapes (Entity, Relationship, Attribute, Generalization, Text)
+  // 2. Render Shapes (Entity, Relationship, Attribute, Generalization, Text)
   for (const s of state.shapes) {
     if (s.type === 'frame') continue;
     ctx.save();
@@ -395,6 +299,102 @@ export function renderDiagramToCanvas(
         align: 'left',
       });
     }
+
+    ctx.restore();
+  }
+
+  // 3. Render Lines Over Figures
+  for (const line of state.lines) {
+    const source = shapeMap.get(line.sourceId);
+    const target = shapeMap.get(line.targetId);
+    if (!source || !target) continue;
+
+    const pts = computeLinePoints(line, source, target);
+    if (pts.length < 2) continue;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const tracePolyline = () => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].x, pts[i].y);
+      }
+    };
+
+    if (line.isDouble) {
+      // Draw thick outer dark stroke then crisp white inner stroke to create parallel double line
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 5.4;
+      tracePolyline();
+      ctx.stroke();
+
+      ctx.strokeStyle =
+        options.backgroundColor && options.backgroundColor !== 'transparent'
+          ? options.backgroundColor
+          : '#FFFFFF';
+      ctx.lineWidth = 2.4;
+      tracePolyline();
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 1.5;
+      tracePolyline();
+      ctx.stroke();
+    }
+
+    // Arrowheads
+    const startAngle = Math.atan2(pts[0].y - pts[1].y, pts[0].x - pts[1].x);
+    const endAngle = Math.atan2(
+      pts[pts.length - 1].y - pts[pts.length - 2].y,
+      pts[pts.length - 1].x - pts[pts.length - 2].x
+    );
+    drawArrowheadCanvas(ctx, pts[0], startAngle, line.startArrow);
+    drawArrowheadCanvas(ctx, pts[pts.length - 1], endAngle, line.endArrow);
+
+    // Line labels (start cardinality, middle role, end cardinality)
+    const labelPos = computeLineLabelPositions(pts, line.labelPlacement, {
+      start: line.startLabelOffset,
+      middle: line.middleLabelOffset,
+      end: line.endLabelOffset,
+    });
+
+    const drawLineLabelBadge = (text: string, pt: Point) => {
+      if (!text.trim()) return;
+      const lines = text.split('\n');
+      const weight = line.isBold ? '700' : '500';
+      ctx.font = `${weight} ${line.fontSize}px "Plus Jakarta Sans", sans-serif`;
+      let maxW = 0;
+      for (const l of lines) {
+        maxW = Math.max(maxW, ctx.measureText(l).width);
+      }
+      const lineH = line.fontSize * 1.22;
+      const boxW = maxW + 10;
+      const boxH = lines.length * lineH + 4;
+
+      if (line.labelPlacement === 'on-line') {
+        ctx.fillStyle =
+          options.backgroundColor && options.backgroundColor !== 'transparent'
+            ? options.backgroundColor
+            : '#FFFFFF';
+        ctx.beginPath();
+        ctx.roundRect(pt.x - boxW / 2, pt.y - boxH / 2, boxW, boxH, 4);
+        ctx.fill();
+      }
+
+      drawTextMultiline(ctx, text, pt.x, pt.y, {
+        fontSize: line.fontSize,
+        color: '#0F172A',
+        isBold: line.isBold,
+        isUnderline: line.isUnderline,
+      });
+    };
+
+    drawLineLabelBadge(line.startLabel, labelPos.start);
+    drawLineLabelBadge(line.middleLabel, labelPos.middle);
+    drawLineLabelBadge(line.endLabel, labelPos.end);
 
     ctx.restore();
   }
@@ -546,7 +546,7 @@ export async function exportDiagramAsPdf(
     `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`
   );
 
-  const blob = new Blob(chunks, { type: 'application/pdf' });
+  const blob = new Blob(chunks as BlobPart[], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

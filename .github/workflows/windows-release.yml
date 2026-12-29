@@ -1,0 +1,43 @@
+name: Windows release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:win -- --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: build-desktop/ChenER-Studio-*.exe
+          if-no-files-found: error
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+      - name: Publish both Windows x64 builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s ChenER-Studio-Setup-1.1.0.exe
+          test -s ChenER-Studio-Portable-1.1.0.exe
+          gh release create v1.1.0 ChenER-Studio-*.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "ChenER Studio 1.1.0" --notes "Adds canvas dark mode and layer ordering with the [ and ] keys. Choose Setup to install or Portable to run without installation. Both Windows x64 builds are unsigned."

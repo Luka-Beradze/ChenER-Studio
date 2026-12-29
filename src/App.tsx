@@ -18,6 +18,7 @@ import {
   undoHistory,
   redoHistory,
   getDiagramBounds,
+  reorderShapesLayer,
 } from './utils/erModel.ts';
 import {
   exportDiagramAsPng,
@@ -48,17 +49,22 @@ interface SavedWorkbook {
   activePageId: string;
   isSimpleUI: boolean;
   isDarkMode: boolean;
+  showGrid: boolean;
 }
 
 function loadInitialWorkbook(): SavedWorkbook {
   let fallbackSimpleUI = false;
   let fallbackDarkMode = false;
+  let fallbackShowGrid = true;
   try {
     const legacyPrefs = localStorage.getItem(UI_PREFS_KEY);
     if (legacyPrefs) {
       const parsedPrefs = JSON.parse(legacyPrefs);
       fallbackSimpleUI = Boolean(parsedPrefs.isSimpleUI);
       fallbackDarkMode = Boolean(parsedPrefs.isDarkMode);
+      if (typeof parsedPrefs.showGrid === 'boolean') {
+        fallbackShowGrid = parsedPrefs.showGrid;
+      }
     }
   } catch {
     // Ignore storage read errors
@@ -84,6 +90,10 @@ function loadInitialWorkbook(): SavedWorkbook {
             typeof parsed.isDarkMode === 'boolean'
               ? parsed.isDarkMode
               : fallbackDarkMode,
+          showGrid:
+            typeof parsed.showGrid === 'boolean'
+              ? parsed.showGrid
+              : fallbackShowGrid,
         };
       }
     }
@@ -96,6 +106,7 @@ function loadInitialWorkbook(): SavedWorkbook {
     activePageId: firstPage.id,
     isSimpleUI: fallbackSimpleUI,
     isDarkMode: fallbackDarkMode,
+    showGrid: fallbackShowGrid,
   };
 }
 
@@ -114,9 +125,9 @@ export default function App() {
     null
   );
 
-  const { isSimpleUI, isDarkMode } = workbook;
+  const { isSimpleUI, isDarkMode, showGrid } = workbook;
 
-  // Persist workbook (pages + Simple UI + Dark Mode state) to localStorage automatically
+  // Persist workbook (pages + Simple UI + Dark Mode + Grid state) to localStorage automatically
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(workbook));
@@ -125,6 +136,7 @@ export default function App() {
         JSON.stringify({
           isSimpleUI: workbook.isSimpleUI,
           isDarkMode: workbook.isDarkMode,
+          showGrid: workbook.showGrid,
         })
       );
     } catch {
@@ -280,6 +292,25 @@ export default function App() {
     [selectedShapeIds, selectedLineIds, updateActivePage]
   );
 
+  const handleReorderLayer = useCallback(
+    (direction: 'backward' | 'forward') => {
+      if (selectedShapeIds.length === 0) return;
+      updateActivePage((page) => {
+        const next = reorderShapesLayer(
+          page.history.present,
+          selectedShapeIds,
+          direction
+        );
+        if (next === page.history.present) return page;
+        return {
+          ...page,
+          history: pushHistory(page.history, next),
+        };
+      });
+    },
+    [selectedShapeIds, updateActivePage]
+  );
+
   const handleDeleteSelected = useCallback(() => {
     if (selectedShapeIds.length === 0 && selectedLineIds.length === 0) return;
     const shapeSet = new Set(selectedShapeIds);
@@ -374,7 +405,7 @@ export default function App() {
     showStatusMessage('Deleted page');
   };
 
-  // Global keyboard shortcuts (Ctrl+Z, Ctrl+Y, D, U, B, Delete)
+  // Global keyboard shortcuts (Ctrl+Z, Ctrl+Y, D, U, B, [, ], Delete)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -423,6 +454,12 @@ export default function App() {
         return;
       }
 
+      if (!isMod && (e.key === '[' || e.key === ']')) {
+        e.preventDefault();
+        handleReorderLayer(e.key === '[' ? 'backward' : 'forward');
+        return;
+      }
+
       if (!isMod && e.key.toLowerCase() === 'v') {
         setActiveTool('select');
         return;
@@ -446,7 +483,13 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleUndo, handleRedo, handleToggleShortcut, handleDeleteSelected]);
+  }, [
+    handleUndo,
+    handleRedo,
+    handleToggleShortcut,
+    handleReorderLayer,
+    handleDeleteSelected,
+  ]);
 
   // Add shape from Left Palette click
   const handleAddShape = (type: ShapeType) => {
@@ -565,6 +608,10 @@ export default function App() {
         onToggleDarkMode={() =>
           setWorkbook((prev) => ({ ...prev, isDarkMode: !prev.isDarkMode }))
         }
+        showGrid={showGrid}
+        onToggleGrid={() =>
+          setWorkbook((prev) => ({ ...prev, showGrid: !prev.showGrid }))
+        }
       />
 
       <div className="relative flex flex-1 min-h-0 overflow-hidden">
@@ -588,7 +635,7 @@ export default function App() {
           />
         </div>
 
-        {/* Working Viewplane: strictly light paper appearance unaffected by dark mode */}
+        {/* Working Viewplane: reflects Dark Mode & Grid Toggle visually; PNG/PDF exports remain light */}
         <DiagramCanvas
           state={currentState}
           selectedShapeIds={selectedShapeIds}
@@ -605,6 +652,8 @@ export default function App() {
           setZoom={setZoom}
           onCommitState={handleCommitState}
           onLiveStateChange={handleLiveStateChange}
+          isDarkMode={isDarkMode}
+          showGrid={showGrid}
         />
 
         {/* Right Inspector: always visible on lg+, drawer on mobile */}
@@ -624,6 +673,7 @@ export default function App() {
             onToggleDouble={() => handleToggleShortcut('d')}
             onToggleUnderline={() => handleToggleShortcut('u')}
             onToggleBold={() => handleToggleShortcut('b')}
+            onReorderLayer={handleReorderLayer}
             onDeleteSelected={handleDeleteSelected}
             onExportFramePng={async (frameId, title) => {
               const safeName = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');

@@ -145,6 +145,100 @@ export const SHAPE_STYLE_CONSTANTS = {
   },
 } as const;
 
+export interface CanvasTheme {
+  canvasBg: string;
+  gridDotColor: string;
+  lineStroke: string;
+  lineSelectedStroke: string;
+  lineDoubleInnerStroke: string;
+  arrowFill: string;
+  arrowHollowFill: string;
+  labelText: string;
+  labelOnLineBg: string;
+  labelPlaceholderBg: string;
+  labelPlaceholderStroke: string;
+  labelPlaceholderText: string;
+  plainTextColor: string;
+  frameFill: string;
+  frameTabFill: string;
+  frameTextColor: string;
+  selectionStroke: string;
+  shapeOutlines: {
+    entity: string;
+    entityInner: string;
+    relationship: string;
+    relationshipInner: string;
+    attribute: string;
+    attributeInner: string;
+    generalization: string;
+    generalizationInner: string;
+  };
+}
+
+export function getCanvasTheme(isDarkMode: boolean): CanvasTheme {
+  if (isDarkMode) {
+    return {
+      canvasBg: '#0B1120',
+      gridDotColor: '#334155',
+      lineStroke: '#F8FAFC',
+      lineSelectedStroke: '#60A5FA',
+      lineDoubleInnerStroke: '#0B1120',
+      arrowFill: '#F8FAFC',
+      arrowHollowFill: '#0B1120',
+      labelText: '#F8FAFC',
+      labelOnLineBg: '#0B1120',
+      labelPlaceholderBg: '#1E293B',
+      labelPlaceholderStroke: '#60A5FA',
+      labelPlaceholderText: '#93C5FD',
+      plainTextColor: '#F8FAFC',
+      frameFill: 'rgba(30, 41, 59, 0.45)',
+      frameTabFill: '#0F172A',
+      frameTextColor: '#F8FAFC',
+      selectionStroke: '#60A5FA',
+      shapeOutlines: {
+        entity: '#F8FAFC',
+        entityInner: '#F8FAFC',
+        relationship: '#F8FAFC',
+        relationshipInner: '#F8FAFC',
+        attribute: '#F8FAFC',
+        attributeInner: '#262626',
+        generalization: '#F8FAFC',
+        generalizationInner: '#FFFFFF',
+      },
+    };
+  }
+
+  return {
+    canvasBg: '#F8FAFC',
+    gridDotColor: '#CBD5E1',
+    lineStroke: '#111827',
+    lineSelectedStroke: '#1D4ED8',
+    lineDoubleInnerStroke: '#F8FAFC',
+    arrowFill: '#111827',
+    arrowHollowFill: '#FFFFFF',
+    labelText: '#0F172A',
+    labelOnLineBg: '#F8FAFC',
+    labelPlaceholderBg: '#EFF6FF',
+    labelPlaceholderStroke: '#93C5FD',
+    labelPlaceholderText: '#2563EB',
+    plainTextColor: SHAPE_STYLE_CONSTANTS.text.textColor,
+    frameFill: 'rgba(241, 245, 249, 0.55)',
+    frameTabFill: '#F8FAFC',
+    frameTextColor: '#1E293B',
+    selectionStroke: '#2563EB',
+    shapeOutlines: {
+      entity: SHAPE_STYLE_CONSTANTS.entity.stroke,
+      entityInner: SHAPE_STYLE_CONSTANTS.entity.stroke,
+      relationship: SHAPE_STYLE_CONSTANTS.relationship.stroke,
+      relationshipInner: '#143304',
+      attribute: SHAPE_STYLE_CONSTANTS.attribute.stroke,
+      attributeInner: SHAPE_STYLE_CONSTANTS.attribute.stroke,
+      generalization: SHAPE_STYLE_CONSTANTS.generalization.stroke,
+      generalizationInner: '#FFFFFF',
+    },
+  };
+}
+
 export function normalizeGeneralizationText(raw: string): GeneralizationValue {
   const trimmed = raw.trim().toLowerCase();
   if (trimmed === 'd' || trimmed === 'disjoint') return 'd';
@@ -705,6 +799,59 @@ export function applyShortcutKey(
   }
 
   return state;
+}
+
+/**
+ * Moves selected shapes one layer step backward ('[') or forward (']')
+ * across unselected shapes while strictly preserving the relative layer order
+ * among the selected shapes themselves.
+ */
+export function reorderShapesLayer(
+  state: DiagramState,
+  selectedShapeIds: string[],
+  direction: 'backward' | 'forward'
+): DiagramState {
+  if (selectedShapeIds.length === 0 || state.shapes.length <= 1) {
+    return state;
+  }
+
+  const selectedSet = new Set(selectedShapeIds);
+
+  const stepGroup = (group: ERShape[]): ERShape[] => {
+    const arr = [...group];
+    if (direction === 'backward') {
+      for (let i = 1; i < arr.length; i++) {
+        if (selectedSet.has(arr[i].id) && !selectedSet.has(arr[i - 1].id)) {
+          const tmp = arr[i - 1];
+          arr[i - 1] = arr[i];
+          arr[i] = tmp;
+        }
+      }
+    } else {
+      for (let i = arr.length - 2; i >= 0; i--) {
+        if (selectedSet.has(arr[i].id) && !selectedSet.has(arr[i + 1].id)) {
+          const tmp = arr[i + 1];
+          arr[i + 1] = arr[i];
+          arr[i] = tmp;
+        }
+      }
+    }
+    return arr;
+  };
+
+  const frames = stepGroup(state.shapes.filter((s) => s.type === 'frame'));
+  const figures = stepGroup(state.shapes.filter((s) => s.type !== 'frame'));
+  const nextShapes = [...frames, ...figures];
+
+  const changed = nextShapes.some((s, idx) => s.id !== state.shapes[idx]?.id);
+  if (!changed) {
+    return state;
+  }
+
+  return {
+    ...state,
+    shapes: nextShapes,
+  };
 }
 
 /**

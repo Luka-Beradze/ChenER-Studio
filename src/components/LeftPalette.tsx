@@ -610,6 +610,7 @@ export const LeftPalette: React.FC<LeftPaletteProps> = ({
               { label: 'Double line / outline', key: 'D', isKbd: true },
               { label: 'Underline text (Key)', key: 'U', isKbd: true },
               { label: 'Bold text', key: 'B', isKbd: true },
+              { label: 'Move layer back / fwd', key: '[ / ]', isKbd: true },
               { label: 'Duplicate selected', key: 'Ctrl+Drag', isKbd: false },
               { label: 'Bend line segment', key: 'Alt+Click', isKbd: false },
               { label: 'Select / move frame', key: 'Double-Click', isKbd: false },

@@ -7,6 +7,7 @@ import {
   type AnchorId,
   type Point,
   SHAPE_STYLE_CONSTANTS,
+  getCanvasTheme,
   getShapeAnchors,
   computeLinePoints,
   computeLineLabelPositions,
@@ -28,6 +29,8 @@ interface DiagramCanvasProps {
   setZoom: React.Dispatch<React.SetStateAction<number>>;
   onCommitState: (next: DiagramState) => void;
   onLiveStateChange: (next: DiagramState) => void;
+  isDarkMode?: boolean;
+  showGrid?: boolean;
 }
 
 const VISIBLE_ANCHORS: Exclude<AnchorId, 'auto'>[] = [
@@ -125,7 +128,10 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   setZoom,
   onCommitState,
   onLiveStateChange,
+  isDarkMode = false,
+  showGrid = true,
 }) => {
+  const theme = getCanvasTheme(isDarkMode);
   const containerRef = useRef<HTMLDivElement>(null);
   const [hoveredShapeId, setHoveredShapeId] = useState<string | null>(null);
   const [hoveredLineId, setHoveredLineId] = useState<string | null>(null);
@@ -745,7 +751,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       return (
         <polygon
           points={`0,0 ${-size},${-size * 0.52} ${-size * 0.78},0 ${-size},${size * 0.52}`}
-          fill="#111827"
+          fill={theme.arrowFill}
           transform={`translate(${tip.x}, ${tip.y}) rotate(${deg})`}
         />
       );
@@ -754,8 +760,8 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       return (
         <polygon
           points={`0,0 ${-size},${-size * 0.55} ${-size},${size * 0.55}`}
-          fill="#FFFFFF"
-          stroke="#111827"
+          fill={theme.arrowHollowFill}
+          stroke={theme.arrowFill}
           strokeWidth={1.5}
           transform={`translate(${tip.x}, ${tip.y}) rotate(${deg})`}
         />
@@ -766,7 +772,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
         <polyline
           points={`${-size},${-size * 0.52} 0,0 ${-size},${size * 0.52}`}
           fill="none"
-          stroke="#111827"
+          stroke={theme.arrowFill}
           strokeWidth={1.6}
           transform={`translate(${tip.x}, ${tip.y}) rotate(${deg})`}
         />
@@ -778,8 +784,8 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           cx={-5}
           cy={0}
           r={4.5}
-          fill="#FFFFFF"
-          stroke="#111827"
+          fill={theme.arrowHollowFill}
+          stroke={theme.arrowFill}
           strokeWidth={1.5}
           transform={`translate(${tip.x}, ${tip.y}) rotate(${deg})`}
         />
@@ -792,13 +798,17 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     <main
       ref={containerRef}
       data-testid="er-diagram-canvas"
+      data-dark-mode={isDarkMode ? 'true' : 'false'}
+      data-show-grid={showGrid ? 'true' : 'false'}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
       onMouseDown={handleCanvasMouseDown}
-      className="relative flex-1 h-full bg-[#F8FAFC] overflow-hidden cursor-default"
+      className="relative flex-1 h-full overflow-hidden cursor-default transition-colors duration-150"
       style={{
-        backgroundImage:
-          'radial-gradient(circle, #CBD5E1 1px, transparent 1px)',
+        backgroundColor: theme.canvasBg,
+        backgroundImage: showGrid
+          ? `radial-gradient(circle, ${theme.gridDotColor} 1px, transparent 1px)`
+          : 'none',
         backgroundSize: `${20 * zoom}px ${20 * zoom}px`,
         backgroundPosition: `${pan.x}px ${pan.y}px`,
       }}
@@ -829,8 +839,8 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                   width={frame.width}
                   height={frame.height}
                   rx={8}
-                  fill="rgba(241, 245, 249, 0.55)"
-                  stroke={isSelected ? '#2563EB' : borderColor}
+                  fill={theme.frameFill}
+                  stroke={isSelected ? theme.selectionStroke : borderColor}
                   strokeWidth={isSelected ? 2.4 : 1.5}
                   strokeDasharray="7 4"
                 />
@@ -845,15 +855,15 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                     width={Math.max(110, (frame.text?.length || 8) * 7.8 + 24)}
                     height={25}
                     rx={5}
-                    fill="#F8FAFC"
-                    stroke={isSelected ? '#2563EB' : borderColor}
+                    fill={theme.frameTabFill}
+                    stroke={isSelected ? theme.selectionStroke : borderColor}
                     strokeWidth={1.3}
                   />
                   <text
                     x={frame.x + 22}
                     y={frame.y}
                     dominantBaseline="central"
-                    fill="#1E293B"
+                    fill={theme.frameTextColor}
                     fontSize={frame.fontSize}
                     fontWeight={600}
                   >
@@ -864,7 +874,206 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
             );
           })}
 
-          {/* 2. Middle Layer: Connection Lines */}
+          {/* 2. Middle Layer: ER Figures (Entity, Relationship, Attribute, Generalization, Text) */}
+          {foregroundShapes.map((shape) => {
+            const isSelected = selectedShapeIds.includes(shape.id);
+            const isHovered = hoveredShapeId === shape.id;
+            const cx = shape.x + shape.width / 2;
+            const cy = shape.y + shape.height / 2;
+            const linesOfText = (shape.text || '').split('\n');
+            const lineHeight = shape.fontSize * 1.25;
+            const textStartY =
+              cy - ((linesOfText.length - 1) * lineHeight) / 2;
+
+            return (
+              <g
+                key={shape.id}
+                data-shape-id={shape.id}
+                data-shape-type={shape.type}
+                onMouseEnter={() => setHoveredShapeId(shape.id)}
+                onMouseLeave={() =>
+                  setHoveredShapeId((prev) => (prev === shape.id ? null : prev))
+                }
+                onMouseDown={(e) => startShapeMove(e, shape)}
+                onDoubleClick={(e) => handleShapeDoubleClick(e, shape)}
+                className="cursor-move"
+              >
+                {/* Entity: Dark-Red Rectangle with Black Text */}
+                {shape.type === 'entity' && (
+                  <>
+                    <rect
+                      x={shape.x}
+                      y={shape.y}
+                      width={shape.width}
+                      height={shape.height}
+                      fill={SHAPE_STYLE_CONSTANTS.entity.fill}
+                      stroke={
+                        isSelected
+                          ? theme.selectionStroke
+                          : theme.shapeOutlines.entity
+                      }
+                      strokeWidth={isSelected ? 2.2 : 1.5}
+                    />
+                    {shape.isDouble && (
+                      <rect
+                        x={shape.x + 5}
+                        y={shape.y + 5}
+                        width={Math.max(4, shape.width - 10)}
+                        height={Math.max(4, shape.height - 10)}
+                        fill="none"
+                        stroke={theme.shapeOutlines.entityInner}
+                        strokeWidth={1.5}
+                      />
+                    )}
+                  </>
+                )}
+
+                {/* Relationship: Green Rhombus with White Text */}
+                {shape.type === 'relationship' && (
+                  <>
+                    <polygon
+                      points={`${cx},${shape.y} ${shape.x + shape.width},${cy} ${cx},${shape.y + shape.height} ${shape.x},${cy}`}
+                      fill={SHAPE_STYLE_CONSTANTS.relationship.fill}
+                      stroke={
+                        isSelected
+                          ? theme.selectionStroke
+                          : theme.shapeOutlines.relationship
+                      }
+                      strokeWidth={isSelected ? 2.2 : 1.5}
+                    />
+                    {shape.isDouble && (
+                      <polygon
+                        points={`${cx},${shape.y + 6} ${shape.x + shape.width - 8.5},${cy} ${cx},${shape.y + shape.height - 6} ${shape.x + 8.5},${cy}`}
+                        fill="none"
+                        stroke={theme.shapeOutlines.relationshipInner}
+                        strokeWidth={1.4}
+                      />
+                    )}
+                  </>
+                )}
+
+                {/* Attribute: Light-Yellow Oval with Black Text */}
+                {shape.type === 'attribute' && (
+                  <>
+                    <ellipse
+                      cx={cx}
+                      cy={cy}
+                      rx={shape.width / 2}
+                      ry={shape.height / 2}
+                      fill={SHAPE_STYLE_CONSTANTS.attribute.fill}
+                      stroke={
+                        isSelected
+                          ? theme.selectionStroke
+                          : theme.shapeOutlines.attribute
+                      }
+                      strokeWidth={isSelected ? 2.2 : 1.4}
+                      strokeDasharray={shape.isDerived ? '5 4' : undefined}
+                    />
+                    {shape.isDouble && (
+                      <ellipse
+                        cx={cx}
+                        cy={cy}
+                        rx={Math.max(2, shape.width / 2 - 4.5)}
+                        ry={Math.max(2, shape.height / 2 - 4.5)}
+                        fill="none"
+                        stroke={theme.shapeOutlines.attributeInner}
+                        strokeWidth={1.3}
+                        strokeDasharray={shape.isDerived ? '5 4' : undefined}
+                      />
+                    )}
+                  </>
+                )}
+
+                {/* Generalization: Blue Circle with White Text ("", "d", or "o") */}
+                {shape.type === 'generalization' && (
+                  <>
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={Math.min(shape.width, shape.height) / 2}
+                      fill={SHAPE_STYLE_CONSTANTS.generalization.fill}
+                      stroke={
+                        isSelected
+                          ? theme.selectionStroke
+                          : theme.shapeOutlines.generalization
+                      }
+                      strokeWidth={isSelected ? 2.4 : 1.5}
+                    />
+                    {shape.isDouble && (
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={Math.max(2, Math.min(shape.width, shape.height) / 2 - 4)}
+                        fill="none"
+                        stroke={theme.shapeOutlines.generalizationInner}
+                        strokeWidth={1.3}
+                      />
+                    )}
+                  </>
+                )}
+
+                {/* Plain Text Annotation */}
+                {shape.type === 'text' && (
+                  <rect
+                    x={shape.x}
+                    y={shape.y}
+                    width={shape.width}
+                    height={shape.height}
+                    rx={4}
+                    fill={
+                      isSelected
+                        ? isDarkMode
+                          ? 'rgba(30, 58, 138, 0.35)'
+                          : 'rgba(239, 246, 255, 0.5)'
+                        : 'transparent'
+                    }
+                    stroke={
+                      isSelected
+                        ? theme.selectionStroke
+                        : isHovered
+                          ? isDarkMode
+                            ? '#475569'
+                            : '#CBD5E1'
+                          : 'transparent'
+                    }
+                    strokeWidth={1.2}
+                    strokeDasharray="4 3"
+                  />
+                )}
+
+                {/* Shape Text Label */}
+                {inlineEdit?.id !== shape.id &&
+                  linesOfText.map((lineStr, idx) => {
+                    const yPos = textStartY + idx * lineHeight;
+                    const textColor =
+                      shape.type === 'text'
+                        ? theme.plainTextColor
+                        : SHAPE_STYLE_CONSTANTS[shape.type].textColor;
+                    const isLeftAlign = shape.type === 'text';
+                    return (
+                      <text
+                        key={idx}
+                        x={isLeftAlign ? shape.x + 8 : cx}
+                        y={yPos}
+                        textAnchor={isLeftAlign ? 'start' : 'middle'}
+                        dominantBaseline="central"
+                        fill={textColor}
+                        fontSize={shape.fontSize}
+                        fontWeight={shape.isBold ? 700 : 500}
+                        textDecoration={
+                          shape.isUnderline ? 'underline' : 'none'
+                        }
+                        className="pointer-events-none select-none"
+                      >
+                        {lineStr}
+                      </text>
+                    );
+                  })}
+              </g>
+            );
+          })}
+
+          {/* 3. Top Layer: Connection Lines (Shown Over Figures) */}
           {state.lines.map((line) => {
             const source = shapeMap.get(line.sourceId);
             const target = shapeMap.get(line.targetId);
@@ -1023,7 +1232,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                     <polyline
                       points={pointsAttr}
                       fill="none"
-                      stroke={isSelected ? '#1D4ED8' : '#111827'}
+                      stroke={isSelected ? theme.lineSelectedStroke : theme.lineStroke}
                       strokeWidth={5.4}
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -1032,7 +1241,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                     <polyline
                       points={pointsAttr}
                       fill="none"
-                      stroke="#F8FAFC"
+                      stroke={theme.lineDoubleInnerStroke}
                       strokeWidth={2.4}
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -1043,7 +1252,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                   <polyline
                     points={pointsAttr}
                     fill="none"
-                    stroke={isSelected ? '#1D4ED8' : '#111827'}
+                    stroke={isSelected ? theme.lineSelectedStroke : theme.lineStroke}
                     strokeWidth={1.6}
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -1139,12 +1348,12 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                           width={estWidth}
                           height={estHeight}
                           rx={4}
-                          fill={hasText ? '#F8FAFC' : '#EFF6FF'}
+                          fill={hasText ? theme.labelOnLineBg : theme.labelPlaceholderBg}
                           stroke={
                             !hasText
-                              ? '#93C5FD'
+                              ? theme.labelPlaceholderStroke
                               : isSelected
-                                ? '#BFDBFE'
+                                ? theme.selectionStroke
                                 : 'none'
                           }
                           strokeWidth={1}
@@ -1155,7 +1364,7 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                         y={0}
                         textAnchor="middle"
                         dominantBaseline="central"
-                        fill={hasText ? '#0F172A' : '#2563EB'}
+                        fill={hasText ? theme.labelText : theme.labelPlaceholderText}
                         fontSize={hasText ? line.fontSize : 10}
                         fontWeight={line.isBold ? 700 : 500}
                         textDecoration={line.isUnderline ? 'underline' : 'none'}
@@ -1318,6 +1527,64 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
             );
           })}
 
+          {/* 4. Interactive Perimeter Anchor Points for Shapes (Kept Above Lines for Easy Connecting) */}
+          {foregroundShapes.map((shape) => {
+            const isSelected = selectedShapeIds.includes(shape.id);
+            const isHovered = hoveredShapeId === shape.id;
+            const showAnchors =
+              shape.type !== 'text' &&
+              (isSelected ||
+                isHovered ||
+                activeTool === 'connect-straight' ||
+                activeTool === 'connect-orthogonal' ||
+                dragContext?.type === 'connect');
+
+            if (!showAnchors) return null;
+            const anchors = getShapeAnchors(shape);
+
+            return (
+              <g
+                key={`anchors_${shape.id}`}
+                onMouseEnter={() => setHoveredShapeId(shape.id)}
+                onMouseLeave={() =>
+                  setHoveredShapeId((prev) => (prev === shape.id ? null : prev))
+                }
+              >
+                {VISIBLE_ANCHORS.map((anchorKey) => {
+                  const pt = anchors[anchorKey];
+                  return (
+                    <circle
+                      key={anchorKey}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={4.5}
+                      fill="#FFFFFF"
+                      stroke="#2563EB"
+                      strokeWidth={1.8}
+                      className="cursor-crosshair hover:fill-blue-600 transition-colors"
+                      onMouseDown={(e) => {
+                        e.stopPropagation();
+                        setDragContext({
+                          type: 'connect',
+                          sourceId: shape.id,
+                          sourceAnchor: anchorKey,
+                          startPt: pt,
+                          currentPt: pt,
+                          lineType:
+                            activeTool === 'connect-orthogonal'
+                              ? 'orthogonal'
+                              : 'straight',
+                        });
+                      }}
+                    >
+                      <title>Drag to connect from {anchorKey} anchor</title>
+                    </circle>
+                  );
+                })}
+              </g>
+            );
+          })}
+
           {/* Active Connection Preview Line */}
           {dragContext?.type === 'connect' && (
             <line
@@ -1331,232 +1598,6 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
               className="pointer-events-none"
             />
           )}
-
-          {/* 3. Top Layer: ER Shapes (Entity, Relationship, Attribute, Generalization, Text) */}
-          {foregroundShapes.map((shape) => {
-            const isSelected = selectedShapeIds.includes(shape.id);
-            const isHovered = hoveredShapeId === shape.id;
-            const cx = shape.x + shape.width / 2;
-            const cy = shape.y + shape.height / 2;
-            const showAnchors =
-              shape.type !== 'text' &&
-              (isSelected ||
-                isHovered ||
-                activeTool === 'connect-straight' ||
-                activeTool === 'connect-orthogonal' ||
-                dragContext?.type === 'connect');
-
-            const anchors = getShapeAnchors(shape);
-            const linesOfText = (shape.text || '').split('\n');
-            const lineHeight = shape.fontSize * 1.25;
-            const textStartY =
-              cy - ((linesOfText.length - 1) * lineHeight) / 2;
-
-            return (
-              <g
-                key={shape.id}
-                data-shape-id={shape.id}
-                data-shape-type={shape.type}
-                onMouseEnter={() => setHoveredShapeId(shape.id)}
-                onMouseLeave={() =>
-                  setHoveredShapeId((prev) => (prev === shape.id ? null : prev))
-                }
-                onMouseDown={(e) => startShapeMove(e, shape)}
-                onDoubleClick={(e) => handleShapeDoubleClick(e, shape)}
-                className="cursor-move"
-              >
-                {/* Entity: Dark-Red Rectangle with Black Text */}
-                {shape.type === 'entity' && (
-                  <>
-                    <rect
-                      x={shape.x}
-                      y={shape.y}
-                      width={shape.width}
-                      height={shape.height}
-                      fill={SHAPE_STYLE_CONSTANTS.entity.fill}
-                      stroke={
-                        isSelected
-                          ? '#2563EB'
-                          : SHAPE_STYLE_CONSTANTS.entity.stroke
-                      }
-                      strokeWidth={isSelected ? 2.2 : 1.5}
-                    />
-                    {shape.isDouble && (
-                      <rect
-                        x={shape.x + 5}
-                        y={shape.y + 5}
-                        width={Math.max(4, shape.width - 10)}
-                        height={Math.max(4, shape.height - 10)}
-                        fill="none"
-                        stroke={SHAPE_STYLE_CONSTANTS.entity.stroke}
-                        strokeWidth={1.5}
-                      />
-                    )}
-                  </>
-                )}
-
-                {/* Relationship: Green Rhombus with White Text */}
-                {shape.type === 'relationship' && (
-                  <>
-                    <polygon
-                      points={`${cx},${shape.y} ${shape.x + shape.width},${cy} ${cx},${shape.y + shape.height} ${shape.x},${cy}`}
-                      fill={SHAPE_STYLE_CONSTANTS.relationship.fill}
-                      stroke={
-                        isSelected
-                          ? '#2563EB'
-                          : SHAPE_STYLE_CONSTANTS.relationship.stroke
-                      }
-                      strokeWidth={isSelected ? 2.2 : 1.5}
-                    />
-                    {shape.isDouble && (
-                      <polygon
-                        points={`${cx},${shape.y + 6} ${shape.x + shape.width - 8.5},${cy} ${cx},${shape.y + shape.height - 6} ${shape.x + 8.5},${cy}`}
-                        fill="none"
-                        stroke="#143304"
-                        strokeWidth={1.4}
-                      />
-                    )}
-                  </>
-                )}
-
-                {/* Attribute: Light-Yellow Oval with Black Text */}
-                {shape.type === 'attribute' && (
-                  <>
-                    <ellipse
-                      cx={cx}
-                      cy={cy}
-                      rx={shape.width / 2}
-                      ry={shape.height / 2}
-                      fill={SHAPE_STYLE_CONSTANTS.attribute.fill}
-                      stroke={
-                        isSelected
-                          ? '#2563EB'
-                          : SHAPE_STYLE_CONSTANTS.attribute.stroke
-                      }
-                      strokeWidth={isSelected ? 2.2 : 1.4}
-                      strokeDasharray={shape.isDerived ? '5 4' : undefined}
-                    />
-                    {shape.isDouble && (
-                      <ellipse
-                        cx={cx}
-                        cy={cy}
-                        rx={Math.max(2, shape.width / 2 - 4.5)}
-                        ry={Math.max(2, shape.height / 2 - 4.5)}
-                        fill="none"
-                        stroke={SHAPE_STYLE_CONSTANTS.attribute.stroke}
-                        strokeWidth={1.3}
-                        strokeDasharray={shape.isDerived ? '5 4' : undefined}
-                      />
-                    )}
-                  </>
-                )}
-
-                {/* Generalization: Blue Circle with White Text ("", "d", or "o") */}
-                {shape.type === 'generalization' && (
-                  <>
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={Math.min(shape.width, shape.height) / 2}
-                      fill={SHAPE_STYLE_CONSTANTS.generalization.fill}
-                      stroke={
-                        isSelected
-                          ? '#1E40AF'
-                          : SHAPE_STYLE_CONSTANTS.generalization.stroke
-                      }
-                      strokeWidth={isSelected ? 2.4 : 1.5}
-                    />
-                    {shape.isDouble && (
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={Math.max(2, Math.min(shape.width, shape.height) / 2 - 4)}
-                        fill="none"
-                        stroke="#FFFFFF"
-                        strokeWidth={1.3}
-                      />
-                    )}
-                  </>
-                )}
-
-                {/* Plain Text Annotation */}
-                {shape.type === 'text' && (
-                  <rect
-                    x={shape.x}
-                    y={shape.y}
-                    width={shape.width}
-                    height={shape.height}
-                    rx={4}
-                    fill={isSelected ? 'rgba(239, 246, 255, 0.5)' : 'transparent'}
-                    stroke={isSelected ? '#3B82F6' : isHovered ? '#CBD5E1' : 'transparent'}
-                    strokeWidth={1.2}
-                    strokeDasharray="4 3"
-                  />
-                )}
-
-                {/* Shape Text Label */}
-                {inlineEdit?.id !== shape.id &&
-                  linesOfText.map((lineStr, idx) => {
-                    const yPos = textStartY + idx * lineHeight;
-                    const textColor =
-                      SHAPE_STYLE_CONSTANTS[shape.type].textColor;
-                    const isLeftAlign = shape.type === 'text';
-                    return (
-                      <text
-                        key={idx}
-                        x={isLeftAlign ? shape.x + 8 : cx}
-                        y={yPos}
-                        textAnchor={isLeftAlign ? 'start' : 'middle'}
-                        dominantBaseline="central"
-                        fill={textColor}
-                        fontSize={shape.fontSize}
-                        fontWeight={shape.isBold ? 700 : 500}
-                        textDecoration={
-                          shape.isUnderline ? 'underline' : 'none'
-                        }
-                        className="pointer-events-none select-none"
-                      >
-                        {lineStr}
-                      </text>
-                    );
-                  })}
-
-                {/* Perimeter Anchor Points for Connecting Lines */}
-                {showAnchors &&
-                  VISIBLE_ANCHORS.map((anchorKey) => {
-                    const pt = anchors[anchorKey];
-                    return (
-                      <circle
-                        key={anchorKey}
-                        cx={pt.x}
-                        cy={pt.y}
-                        r={4.5}
-                        fill="#FFFFFF"
-                        stroke="#2563EB"
-                        strokeWidth={1.8}
-                        className="cursor-crosshair hover:fill-blue-600 transition-colors"
-                        onMouseDown={(e) => {
-                          e.stopPropagation();
-                          setDragContext({
-                            type: 'connect',
-                            sourceId: shape.id,
-                            sourceAnchor: anchorKey,
-                            startPt: pt,
-                            currentPt: pt,
-                            lineType:
-                              activeTool === 'connect-orthogonal'
-                                ? 'orthogonal'
-                                : 'straight',
-                          });
-                        }}
-                      >
-                        <title>Drag to connect from {anchorKey} anchor</title>
-                      </circle>
-                    );
-                  })}
-              </g>
-            );
-          })}
 
           {/* 4. Selection Bounding Box & Resize Handles for Selected Single Shape / Frame */}
           {selectedShapeIds.length === 1 &&
@@ -1653,7 +1694,11 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           onMouseDown={(e) => e.stopPropagation()}
         >
           {inlineEdit.isGeneralization ? (
-            <div className="bg-white border-2 border-blue-600 rounded-lg shadow-lg p-1 flex items-center gap-1">
+            <div
+              className={`border-2 border-blue-600 rounded-lg shadow-lg p-1 flex items-center gap-1 ${
+                isDarkMode ? 'bg-slate-900' : 'bg-white'
+              }`}
+            >
               {(['', 'd', 'o'] as const).map((val) => (
                 <button
                   key={val || 'blank'}
@@ -1668,7 +1713,9 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                   className={`px-2.5 py-1 text-xs font-bold rounded ${
                     inlineEdit.value === val
                       ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
+                      : isDarkMode
+                        ? 'bg-slate-800 text-slate-100 hover:bg-slate-700'
+                        : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
                   }`}
                 >
                   {val === '' ? 'Blank' : val}
@@ -1692,7 +1739,11 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                 }
               }}
               onBlur={commitInlineEdit}
-              className="w-full h-full px-2 py-1 text-center text-sm font-medium text-slate-900 bg-white/95 border-2 border-blue-600 rounded-md shadow-md focus:outline-none resize-none"
+              className={`w-full h-full px-2 py-1 text-center text-sm font-medium border-2 border-blue-600 rounded-md shadow-md focus:outline-none resize-none ${
+                isDarkMode
+                  ? 'text-slate-100 bg-slate-900/95'
+                  : 'text-slate-900 bg-white/95'
+              }`}
             />
           )}
         </div>
@@ -1701,11 +1752,25 @@ export const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       {/* Empty Canvas State Overlay */}
       {state.shapes.length === 0 && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="bg-white/90 border border-slate-200 rounded-xl p-6 max-w-md text-center space-y-2 shadow-xs">
-            <h3 className="text-sm font-semibold text-slate-800">
+          <div
+            className={`border rounded-xl p-6 max-w-md text-center space-y-2 shadow-xs ${
+              isDarkMode
+                ? 'bg-slate-900/90 border-slate-700'
+                : 'bg-white/90 border-slate-200'
+            }`}
+          >
+            <h3
+              className={`text-sm font-semibold ${
+                isDarkMode ? 'text-slate-100' : 'text-slate-800'
+              }`}
+            >
               Blank ER Modeling Page
             </h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
+            <p
+              className={`text-xs leading-relaxed ${
+                isDarkMode ? 'text-slate-400' : 'text-slate-500'
+              }`}
+            >
               Drag or click <strong>Entity</strong>, <strong>Relationship</strong>, <strong>Attribute</strong>, <strong>Generalization</strong>, <strong>Plain Text</strong>, or <strong>Frame</strong> from the left palette to start building your diagram.
             </p>
           </div>

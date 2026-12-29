@@ -99,7 +99,7 @@ function createApplicationMenu() {
               title: 'About ChenER Studio',
               message: 'ChenER Studio — Standalone Desktop Modeler',
               detail:
-                'Precision Chen-notation Entity-Relationship diagram modeling workspace.\nVersion: 1.0.0\nRunning offline with local storage and canvas rendering.',
+                'Precision Chen-notation Entity-Relationship diagram modeling workspace.\nVersion: '+app.getVersion()+'\nRunning offline with local storage and canvas rendering.',
               buttons: ['OK'],
             });
           },
@@ -211,3 +211,4 @@ app.on('window-all-closed', () => {
     app.quit();
   }
 });
+

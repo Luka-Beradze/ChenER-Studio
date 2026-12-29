@@ -22,6 +22,7 @@ import {
   Bold,
   Underline,
   Equal,
+  Grid3X3,
 } from 'lucide-react';
 import { type DiagramPage } from '../utils/erModel.ts';
 
@@ -55,6 +56,8 @@ interface TopBarProps {
   onToggleSimpleUI: () => void;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
+  showGrid: boolean;
+  onToggleGrid: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -87,6 +90,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleSimpleUI,
   isDarkMode,
   onToggleDarkMode,
+  showGrid,
+  onToggleGrid,
 }) => {
   const activePage = pages.find((p) => p.id === activePageId) ?? pages[0];
   const [isRenaming, setIsRenaming] = useState(false);
@@ -130,7 +135,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       }`}
     >
       {/* Zone 1: Brand Title & Multi-Page Workbook Controls */}
-      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
+      <div className="flex items-center gap-1.5 min-w-0 shrink-0">
         {/* Mobile Drawer Toggle for Palette */}
         <button
           type="button"
@@ -152,7 +157,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         {!isSimpleUI && (
           <>
             <span
-              className={`text-xs sm:text-base font-bold tracking-tight whitespace-nowrap shrink-0 ${
+              className={`text-xs sm:text-sm font-bold tracking-tight whitespace-nowrap shrink-0 ${
                 isDarkMode ? 'text-slate-100' : 'text-slate-900'
               }`}
             >
@@ -169,7 +174,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         {/* Page Dropdown, Rename, Delete, and New Page */}
         <div className="flex items-center gap-1 min-w-0">
           <Layers
-            className={`hidden sm:block w-3.5 h-3.5 shrink-0 mr-0.5 ${
+            className={`hidden 2xl:block w-3.5 h-3.5 shrink-0 mr-0.5 ${
               isDarkMode ? 'text-slate-400' : 'text-slate-500'
             }`}
           />
@@ -237,7 +242,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 aria-label="Select Diagram Page"
                 value={activePageId}
                 onChange={(e) => onSelectPage(e.target.value)}
-                className={`text-xs font-medium border rounded-md px-1.5 sm:px-2 py-1 max-w-[78px] sm:max-w-[145px] truncate focus:outline-none ${
+                className={`text-xs font-medium border rounded-md px-1.5 py-1 max-w-[78px] sm:max-w-[125px] truncate focus:outline-none ${
                   isDarkMode
                     ? 'text-slate-100 bg-slate-800 border-slate-700 hover:border-slate-600'
                     : 'text-slate-800 bg-slate-50 border-slate-200 hover:border-slate-300'
@@ -288,16 +293,16 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onCreatePage}
             aria-label="New Page"
             title="Create New Diagram Page"
-            className={`flex items-center gap-1 px-1.5 sm:px-2 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${actionBtn}`}
+            className={`flex items-center gap-1 px-1.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${actionBtn}`}
           >
             <FilePlus2 className="w-3.5 h-3.5" />
-            {!isSimpleUI && <span className="hidden sm:inline">New Page</span>}
+            {!isSimpleUI && <span className="hidden 2xl:inline">New Page</span>}
           </button>
         </div>
       </div>
 
       {/* Zone 2: History, Formatting Shortcuts & Viewport Controls (Desktop) */}
-      <div className="hidden xl:flex items-center gap-1.5 shrink-0">
+      <div className="hidden xl:flex items-center gap-1 shrink-0">
         {/* Undo / Redo */}
         <div className={`flex items-center p-0.5 rounded-lg border ${groupBg}`}>
           <button
@@ -306,10 +311,10 @@ export const TopBar: React.FC<TopBarProps> = ({
             disabled={!canUndo}
             aria-label="Undo (Ctrl+Z)"
             title="Undo (Ctrl+Z)"
-            className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md disabled:opacity-40 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 ${groupBtn}`}
+            className={`flex items-center gap-1 px-1.5 py-1 text-xs font-medium rounded-md disabled:opacity-40 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 ${groupBtn}`}
           >
             <Undo2 className="w-3.5 h-3.5" />
-            {!isSimpleUI && <span>Undo</span>}
+            {!isSimpleUI && <span className="hidden 2xl:inline">Undo</span>}
           </button>
           <button
             type="button"
@@ -317,10 +322,10 @@ export const TopBar: React.FC<TopBarProps> = ({
             disabled={!canRedo}
             aria-label="Redo (Ctrl+Y)"
             title="Redo (Ctrl+Y)"
-            className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md disabled:opacity-40 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 ${groupBtn}`}
+            className={`flex items-center gap-1 px-1.5 py-1 text-xs font-medium rounded-md disabled:opacity-40 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 ${groupBtn}`}
           >
             <Redo2 className="w-3.5 h-3.5" />
-            {!isSimpleUI && <span>Redo</span>}
+            {!isSimpleUI && <span className="hidden 2xl:inline">Redo</span>}
           </button>
         </div>
 
@@ -332,7 +337,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             disabled={selectedCount === 0}
             aria-label="Toggle Double Line or Double Outline (Shortcut D)"
             title="Toggle Double Line / Outline (Key: D)"
-            className={`flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-md disabled:opacity-40 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 ${groupBtn}`}
+            className={`flex items-center gap-1 px-1.5 py-1 text-xs font-semibold rounded-md disabled:opacity-40 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 ${groupBtn}`}
           >
             {isSimpleUI ? (
               <Equal className="w-3.5 h-3.5" />
@@ -346,7 +351,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             disabled={selectedCount === 0}
             aria-label="Toggle Underline Text (Shortcut U)"
             title="Toggle Underline for Key Attribute (Key: U)"
-            className={`flex items-center gap-1 px-2 py-1 text-xs font-semibold underline rounded-md disabled:opacity-40 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 ${groupBtn}`}
+            className={`flex items-center gap-1 px-1.5 py-1 text-xs font-semibold underline rounded-md disabled:opacity-40 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 ${groupBtn}`}
           >
             {isSimpleUI ? (
               <Underline className="w-3.5 h-3.5" />
@@ -360,7 +365,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             disabled={selectedCount === 0}
             aria-label="Toggle Bold Text (Shortcut B)"
             title="Toggle Bold Text (Key: B)"
-            className={`flex items-center gap-1 px-2 py-1 text-xs font-bold rounded-md disabled:opacity-40 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 ${groupBtn}`}
+            className={`flex items-center gap-1 px-1.5 py-1 text-xs font-bold rounded-md disabled:opacity-40 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 ${groupBtn}`}
           >
             {isSimpleUI ? (
               <Bold className="w-3.5 h-3.5" />
@@ -374,7 +379,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             disabled={selectedCount === 0}
             aria-label="Delete Selected"
             title="Delete Selected (Key: Delete)"
-            className={`px-2 py-1 text-xs font-medium rounded-md disabled:opacity-40 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 ${
+            className={`px-1.5 py-1 text-xs font-medium rounded-md disabled:opacity-40 disabled:pointer-events-none transition-all whitespace-nowrap shrink-0 ${
               isDarkMode
                 ? 'text-rose-400 hover:bg-slate-700'
                 : 'text-rose-600 hover:bg-white'
@@ -425,8 +430,8 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
       </div>
 
-      {/* Zone 3: UI Mode Switch, Dark Mode Switch, Export & Copy Actions */}
-      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+      {/* Zone 3: UI Mode Switch, Grid Toggle, Dark Mode Switch, Export & Copy Actions */}
+      <div className="flex items-center gap-1 shrink-0">
         {/* Toggle Simpler / Compact UI */}
         <button
           type="button"
@@ -438,7 +443,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               ? 'Switch to Standard Labeled UI'
               : 'Switch to Simpler Icon-Only UI'
           }
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 text-white shadow-xs ${
+          className={`flex items-center gap-1 px-2 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 text-white shadow-xs ${
             isSimpleUI
               ? 'bg-blue-700 hover:bg-blue-600 ring-2 ring-blue-400/60'
               : 'bg-blue-600 hover:bg-blue-500'
@@ -448,7 +453,28 @@ export const TopBar: React.FC<TopBarProps> = ({
           {!isSimpleUI && <span>Simple UI</span>}
         </button>
 
-        {/* Toggle Dark Mode (UI Chrome Only — Working Viewplane Unaffected) */}
+        {/* Toggle Canvas Grid */}
+        <button
+          type="button"
+          onClick={onToggleGrid}
+          aria-label="Toggle Canvas Grid"
+          aria-pressed={showGrid}
+          title={showGrid ? 'Hide Canvas Grid' : 'Show Canvas Grid'}
+          className={`flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+            showGrid
+              ? isDarkMode
+                ? 'bg-blue-500/20 text-blue-300 border-blue-500/50 hover:bg-blue-500/30'
+                : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100/80'
+              : isDarkMode
+                ? 'text-slate-400 bg-slate-800/70 border-slate-700 hover:bg-slate-700 hover:text-slate-200'
+                : 'text-slate-500 bg-slate-100 border-transparent hover:bg-slate-200/80 hover:text-slate-800'
+          }`}
+        >
+          <Grid3X3 className="w-3.5 h-3.5" />
+          {!isSimpleUI && <span className="hidden md:inline">Grid</span>}
+        </button>
+
+        {/* Toggle Dark Mode (Affects UI & Working Space; Exports Stay Light) */}
         <button
           type="button"
           onClick={onToggleDarkMode}
@@ -456,8 +482,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           aria-pressed={isDarkMode}
           title={
             isDarkMode
-              ? 'Switch UI to Light Mode'
-              : 'Switch UI to Dark Mode (Working canvas stays light)'
+              ? 'Switch to Light Mode'
+              : 'Switch to Dark Mode (PNG/PDF exports remain light)'
           }
           className={`flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${actionBtn}`}
         >
@@ -484,10 +510,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onCopyPng}
           aria-label="Copy PNG"
           title="Copy PNG to Clipboard"
-          className={`hidden sm:flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${actionBtn}`}
+          className={`hidden sm:flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${actionBtn}`}
         >
           <Copy className="w-3.5 h-3.5" />
-          {!isSimpleUI && <span>Copy PNG</span>}
+          {!isSimpleUI && <span>Copy</span>}
         </button>
 
         <button
@@ -495,10 +521,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onExportPng}
           aria-label="Export PNG"
           title="Export PNG"
-          className={`flex items-center gap-1 px-2 sm:px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${actionBtn}`}
+          className={`flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${actionBtn}`}
         >
           <Download className="w-3.5 h-3.5" />
-          {!isSimpleUI && <span className="hidden sm:inline">Export PNG</span>}
+          {!isSimpleUI && <span className="hidden sm:inline">PNG</span>}
         </button>
 
         <button
@@ -506,14 +532,14 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onExportPdf}
           aria-label="Export PDF"
           title="Export PDF"
-          className={`flex items-center gap-1 px-2 sm:px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+          className={`flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
             isDarkMode
               ? 'text-white bg-blue-600 hover:bg-blue-500'
               : 'text-white bg-slate-900 hover:bg-slate-800'
           }`}
         >
           <FileText className="w-3.5 h-3.5" />
-          {!isSimpleUI && <span className="hidden sm:inline">Export PDF</span>}
+          {!isSimpleUI && <span className="hidden sm:inline">PDF</span>}
         </button>
 
         {/* Mobile Drawer Toggle for Inspector */}

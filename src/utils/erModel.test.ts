@@ -267,3 +267,80 @@ test('undo and redo history stacks preserve and restore states', () => {
   history = redoHistory(history);
   assert.equal(history.present.shapes.length, 2);
 });
+
+test('reorderShapesLayer moves selected figures backward ([) and forward (]) across unselected figures while preserving relative order', async () => {
+  const { reorderShapesLayer } = await import('./erModel.ts');
+  const sA = createShape('entity', 100, 100, { id: 'A' });
+  const sB = createShape('entity', 120, 120, { id: 'B' });
+  const sC = createShape('entity', 140, 140, { id: 'C' });
+  const sD = createShape('entity', 160, 160, { id: 'D' });
+  const sE = createShape('entity', 180, 180, { id: 'E' });
+
+  let state: DiagramState = {
+    shapes: [sA, sB, sC, sD, sE],
+    lines: [],
+  };
+
+  // Select B and D (non-contiguous) and move backward ('[')
+  state = reorderShapesLayer(state, ['B', 'D'], 'backward');
+  assert.deepEqual(
+    state.shapes.map((s) => s.id),
+    ['B', 'A', 'D', 'C', 'E']
+  );
+
+  // Move backward ('[') again -> B is at back, D steps past A to sit right after B (preserving B before D!)
+  state = reorderShapesLayer(state, ['B', 'D'], 'backward');
+  assert.deepEqual(
+    state.shapes.map((s) => s.id),
+    ['B', 'D', 'A', 'C', 'E']
+  );
+
+  // Move backward ('[') again -> already at back in relative order [B, D], no-op
+  const unchanged = reorderShapesLayer(state, ['B', 'D'], 'backward');
+  assert.equal(unchanged, state);
+
+  // Move forward (']') with contiguous [B, D] selected -> both step past A while keeping [B, D] order
+  state = reorderShapesLayer(state, ['B', 'D'], 'forward');
+  assert.deepEqual(
+    state.shapes.map((s) => s.id),
+    ['A', 'B', 'D', 'C', 'E']
+  );
+
+  // Move forward (']') twice to reach front
+  state = reorderShapesLayer(state, ['B', 'D'], 'forward');
+  state = reorderShapesLayer(state, ['B', 'D'], 'forward');
+  assert.deepEqual(
+    state.shapes.map((s) => s.id),
+    ['A', 'C', 'E', 'B', 'D']
+  );
+});
+
+test('getCanvasTheme flips working space background, connector lines, shape outlines, and text in dark mode without altering light export constants', async () => {
+  const { getCanvasTheme } = await import('./erModel.ts');
+  const light = getCanvasTheme(false);
+  const dark = getCanvasTheme(true);
+
+  assert.equal(light.canvasBg, '#F8FAFC');
+  assert.equal(light.lineStroke, '#111827');
+  assert.equal(light.labelText, '#0F172A');
+  assert.equal(light.plainTextColor, '#0F172A');
+  assert.equal(light.shapeOutlines.entity, SHAPE_STYLE_CONSTANTS.entity.stroke);
+
+  assert.equal(dark.canvasBg, '#0B1120');
+  assert.equal(dark.lineStroke, '#F8FAFC');
+  assert.equal(dark.lineDoubleInnerStroke, '#0B1120');
+  assert.equal(dark.arrowFill, '#F8FAFC');
+  assert.equal(dark.labelText, '#F8FAFC');
+  assert.equal(dark.plainTextColor, '#F8FAFC');
+  assert.equal(dark.frameTextColor, '#F8FAFC');
+  assert.equal(dark.shapeOutlines.entity, '#F8FAFC');
+  assert.equal(dark.shapeOutlines.relationship, '#F8FAFC');
+  assert.equal(dark.shapeOutlines.attribute, '#F8FAFC');
+  assert.equal(dark.shapeOutlines.generalization, '#F8FAFC');
+
+  // Export constants remain strictly light-mode
+  assert.equal(SHAPE_STYLE_CONSTANTS.text.textColor, '#0F172A');
+  assert.equal(SHAPE_STYLE_CONSTANTS.attribute.stroke, '#262626');
+});
+
+
